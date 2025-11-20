@@ -1,0 +1,391 @@
+# Automated Market Maker (AMM) Smart Contract
+
+## Overview
+
+This is a decentralized exchange (DEX) protocol built on the Stacks blockchain using Clarity smart contracts. It enables trustless token swaps through liquidity pools with automated price discovery based on the constant product formula (x * y = k).
+
+## Features
+
+### Core Functionality
+-  **Create Liquidity Pools**: Establish new trading pairs with initial liquidity
+-  **Add Liquidity**: Contribute additional liquidity to existing pools
+-  **Remove Liquidity**: Withdraw liquidity and earn trading fees
+-  **Token Swaps**: Execute trustless token exchanges with automated pricing
+-  **Liquidity Provider Rewards**: Earn fees from every trade in the pool
+
+### Security Features
+-  **Token Whitelisting**: Only approved tokens can be traded
+-  **Contract Validation**: Comprehensive input validation for all operations
+-  **Emergency Pause**: Admin can pause protocol in case of emergency
+-  **Slippage Protection**: Users can specify minimum acceptable amounts
+-  **Access Control**: Admin-only functions for protocol management
+
+## Technical Specifications
+
+### Trading Fee Structure
+- **Trading Fee**: 0.3% (30 basis points)
+- **Fee Distribution**: Fees are collected in the input token and accumulated for protocol treasury
+
+### AMM Model
+- **Formula**: Constant Product Market Maker (x * y = k)
+- **Liquidity Shares**: LP tokens calculated using geometric mean for initial deposits, proportional for subsequent deposits
+- **Minimum Liquidity Lock**: 1000 units locked permanently to prevent division by zero
+
+## Smart Contract Architecture
+
+### Core Components
+
+#### 1. Trait Definitions
+```clarity
+sip010-ft-trait: SIP-010 fungible token standard interface
+```
+
+#### 2. Data Structures
+
+**Trading Pair Pools**
+```clarity
+{
+  primary-token-reserves: uint,
+  secondary-token-reserves: uint,
+  total-liquidity-shares: uint,
+  pool-creation-height: uint,
+  last-interaction-height: uint
+}
+```
+
+**Liquidity Provider Positions**
+```clarity
+{
+  owned-liquidity-shares: uint,
+  initial-deposit-height: uint
+}
+```
+
+#### 3. Error Codes
+
+| Code | Error | Description |
+|------|-------|-------------|
+| u100 | ERR-UNAUTHORIZED-ACCESS | Caller is not authorized |
+| u101 | ERR-INSUFFICIENT-TOKEN-BALANCE | Insufficient token balance |
+| u102 | ERR-INADEQUATE-POOL-LIQUIDITY | Pool has insufficient liquidity |
+| u103 | ERR-INVALID-SWAP-AMOUNT | Invalid amount specified |
+| u104 | ERR-EXCESSIVE-PRICE-SLIPPAGE | Price slippage exceeds tolerance |
+| u105 | ERR-LIQUIDITY-POOL-NOT-FOUND | Pool does not exist |
+| u106 | ERR-LIQUIDITY-POOL-EXISTS | Pool already exists |
+| u107 | ERR-TOKEN-NOT-WHITELISTED | Token not approved for trading |
+| u108 | ERR-ZERO-LIQUIDITY-PROVIDED | No liquidity provided |
+| u109 | ERR-CONTRACT-TEMPORARILY-PAUSED | Protocol is paused |
+| u110 | ERR-IDENTICAL-TOKEN-ADDRESSES | Cannot create pool with same token |
+| u111 | ERR-MINIMUM-LIQUIDITY-NOT-MET | Minimum liquidity requirement not met |
+| u112 | ERR-INVALID-TOKEN-CONTRACT | Invalid token contract address |
+
+## Public Functions
+
+### User Functions
+
+#### `establish-new-trading-pair`
+Create a new liquidity pool for a token pair.
+
+```clarity
+(establish-new-trading-pair 
+  (first-token <sip010-ft-trait>) 
+  (second-token <sip010-ft-trait>) 
+  (first-token-amount uint) 
+  (second-token-amount uint))
+```
+
+**Parameters:**
+- `first-token`: First token contract
+- `second-token`: Second token contract
+- `first-token-amount`: Amount of first token to deposit
+- `second-token-amount`: Amount of second token to deposit
+
+**Returns:** Liquidity shares minted
+
+
+#### `contribute-additional-liquidity`
+Add liquidity to an existing pool.
+
+```clarity
+(contribute-additional-liquidity 
+  (first-token <sip010-ft-trait>) 
+  (second-token <sip010-ft-trait>) 
+  (first-token-amount uint) 
+  (second-token-amount uint) 
+  (minimum-liquidity-shares uint))
+```
+
+**Parameters:**
+- `first-token`: First token contract
+- `second-token`: Second token contract
+- `first-token-amount`: Amount of first token to deposit
+- `second-token-amount`: Amount of second token to deposit
+- `minimum-liquidity-shares`: Minimum LP tokens to receive (slippage protection)
+
+**Returns:** Liquidity shares minted
+
+
+#### `withdraw-provided-liquidity`
+Remove liquidity from a pool.
+
+```clarity
+(withdraw-provided-liquidity 
+  (first-token <sip010-ft-trait>) 
+  (second-token <sip010-ft-trait>) 
+  (liquidity-shares-to-burn uint) 
+  (minimum-first-token uint) 
+  (minimum-second-token uint))
+```
+
+**Parameters:**
+- `first-token`: First token contract
+- `second-token`: Second token contract
+- `liquidity-shares-to-burn`: Amount of LP tokens to burn
+- `minimum-first-token`: Minimum first token to receive (slippage protection)
+- `minimum-second-token`: Minimum second token to receive (slippage protection)
+
+**Returns:** Tuple with amounts of both tokens received
+
+
+#### `execute-token-swap`
+Swap one token for another.
+
+```clarity
+(execute-token-swap 
+  (input-token <sip010-ft-trait>) 
+  (output-token <sip010-ft-trait>) 
+  (input-amount uint) 
+  (minimum-output-amount uint))
+```
+
+**Parameters:**
+- `input-token`: Token being sold
+- `output-token`: Token being bought
+- `input-amount`: Amount of input token to swap
+- `minimum-output-amount`: Minimum output tokens to receive (slippage protection)
+
+**Returns:** Amount of output token received
+
+
+### Admin Functions
+
+#### `add-token-to-whitelist`
+Add a token to the approved trading list.
+
+```clarity
+(add-token-to-whitelist (token-contract principal))
+```
+
+**Access:** Contract deployer only
+
+
+#### `remove-token-from-whitelist`
+Remove a token from the approved trading list.
+
+```clarity
+(remove-token-from-whitelist (token-contract principal))
+```
+
+**Access:** Contract deployer only
+
+
+#### `pause-exchange-protocol`
+Pause all protocol operations.
+
+```clarity
+(pause-exchange-protocol)
+```
+
+**Access:** Contract deployer only
+
+
+#### `resume-exchange-protocol`
+Resume protocol operations.
+
+```clarity
+(resume-exchange-protocol)
+```
+
+**Access:** Contract deployer only
+
+#### `withdraw-accumulated-protocol-fees`
+Withdraw collected protocol fees.
+
+```clarity
+(withdraw-accumulated-protocol-fees 
+  (token-contract <sip010-ft-trait>) 
+  (withdrawal-amount uint))
+```
+
+**Access:** Contract deployer only
+
+
+### Read-Only Functions
+
+#### `get-trading-pair-information`
+Get detailed information about a trading pair pool.
+
+```clarity
+(get-trading-pair-information 
+  (first-token principal) 
+  (second-token principal))
+```
+
+**Returns:** Pool data or none
+
+
+#### `get-liquidity-provider-position`
+Get a user's position in a specific pool.
+
+```clarity
+(get-liquidity-provider-position 
+  (provider-address principal) 
+  (first-token principal) 
+  (second-token principal))
+```
+
+**Returns:** User's liquidity shares and deposit height
+
+
+#### `estimate-swap-output`
+Calculate expected output for a swap without executing it.
+
+```clarity
+(estimate-swap-output 
+  (input-token principal) 
+  (output-token principal) 
+  (input-amount uint))
+```
+
+**Returns:** Expected output amount
+
+
+#### `check-trading-pair-exists`
+Check if a trading pair pool exists.
+
+```clarity
+(check-trading-pair-exists 
+  (first-token principal) 
+  (second-token principal))
+```
+
+**Returns:** Boolean
+
+
+#### `verify-token-whitelisted`
+Check if a token is whitelisted.
+
+```clarity
+(verify-token-whitelisted (token-contract principal))
+```
+
+**Returns:** Boolean
+
+---
+
+#### `get-exchange-protocol-status`
+Get overall protocol statistics.
+
+```clarity
+(get-exchange-protocol-status)
+```
+
+**Returns:** Protocol status including pause state, total pools, and accumulated fees
+
+
+## Usage Examples
+
+### Example 1: Creating a New Pool
+
+```clarity
+;; Create a new STX/USDC pool
+(contract-call? .amm establish-new-trading-pair
+  .wrapped-stx
+  .usdc-token
+  u1000000000  ;; 1000 STX (with 6 decimals)
+  u1000000000  ;; 1000 USDC (with 6 decimals)
+)
+```
+
+### Example 2: Adding Liquidity
+
+```clarity
+;; Add liquidity to STX/USDC pool
+(contract-call? .amm contribute-additional-liquidity
+  .wrapped-stx
+  .usdc-token
+  u500000000   ;; 500 STX
+  u500000000   ;; 500 USDC
+  u450000000   ;; Minimum LP tokens (10% slippage tolerance)
+)
+```
+
+### Example 3: Swapping Tokens
+
+```clarity
+;; Swap 100 STX for USDC
+(contract-call? .amm execute-token-swap
+  .wrapped-stx
+  .usdc-token
+  u100000000   ;; 100 STX
+  u95000000    ;; Minimum USDC (5% slippage tolerance)
+)
+```
+
+### Example 4: Removing Liquidity
+
+```clarity
+;; Remove liquidity from STX/USDC pool
+(contract-call? .amm withdraw-provided-liquidity
+  .wrapped-stx
+  .usdc-token
+  u500000000   ;; LP tokens to burn
+  u450000000   ;; Minimum STX to receive
+  u450000000   ;; Minimum USDC to receive
+)
+```
+
+## Events
+
+The contract emits events for tracking:
+
+### Token Swap Event
+```clarity
+{
+  event-type: "successful-token-swap",
+  trader: principal,
+  token-sold: principal,
+  token-bought: principal,
+  amount-sold: uint,
+  amount-received: uint,
+  transaction-height: uint
+}
+```
+
+### Liquidity Modification Event
+```clarity
+{
+  event-type: "liquidity-pool-modification",
+  liquidity-provider: principal,
+  primary-token: principal,
+  secondary-token: principal,
+  primary-amount: uint,
+  secondary-amount: uint,
+  liquidity-shares-affected: uint,
+  operation: string-ascii
+}
+```
+
+## Security Considerations
+
+### Audit Recommendations
+1. **Price Oracle Integration**: Consider adding price oracles for additional validation
+2. **Flash Loan Protection**: Implement time-locks or limits for large transactions
+3. **Governance**: Consider implementing decentralized governance for protocol parameters
+4. **Emergency Shutdown**: Ensure proper procedures for emergency situations
+
+### Best Practices for Users
+1. **Always set slippage tolerance**: Use `minimum-output-amount` parameters
+2. **Check pool liquidity**: Verify pool depth before large trades
+3. **Understand impermanent loss**: LP positions are subject to impermanent loss
+4. **Monitor events**: Track all transactions through emitted events
